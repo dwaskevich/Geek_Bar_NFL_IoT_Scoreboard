@@ -1,0 +1,290 @@
+/**
+  ******************************************************************************
+  * @file    main.c
+  * @author  MCU Application Team
+  * @brief   Main program body
+  ******************************************************************************
+  * @attention
+  *
+  * Date:    18-Dec-2026
+  * Author:  David Waskevich
+  *
+  * Description: Green Bay Packers IoT Game Day Scoreboard
+	*
+  * Geek Bar Pulse reverse engineered documentation:
+  *    https://github.com/schlae/VapeRE/tree/main/BD0027
+  *              
+  *
+  * Hardware:    Puya PY32f030EK28 Cortex-M0
+  *              -> 64k Flash, 8k SRAM, 32-QFN 5x5 package
+	*							 https://www.py32.org/en/mcu/PY32F030xx.html
+  *
+  * IDE:         Keil MDK-ARM v5.43a uVision 5
+  *
+  * Wiring:      SWD interface exposed on USB-C charging port (CC1/CC2)
+	*							   -> SWDIO - PA13, SWCLK - PA14
+  *                -> NOTE -> Normal state of unit is in deep sleep (or stop), SWD interface
+  *                    is normally unavailable. Slide switch wakes unit and provides
+	*								     small connect window. Can also plug in charger to wake unit.
+  *              See schematic for feature element mapping (i.e. RGB LEDs, display, etc)
+	*							   -> https://github.com/schlae/VapeRE/tree/main/BD0027
+  *              Charging indicator from LP4068 Li-Ion controller - PF1
+  *              Charge current programming output - PF0
+  *              Slide switch - PA7 (pulls low in one position, high in remaining two)
+  *              RGB LED ring (16 tri-color smt LEDs)
+  *							  -> Red PA5, Green PA4, Blue PA2
+  *							  -> note - each color driven by FET
+  *              MOSFET coil drives:
+  *							  -> TB1 - PA1, Sense input PA6
+  *							  -> TB2 - PA0, Sense input PA3
+  *              Microphone (puff sensor) input:
+  *							  -> PF3
+  *
+  * Peripheral setup:
+  *              UART - USART1 ... re-purpose SWD via AF registers:
+	*									-> Rx = PA13 (AF8), Tx = PA14 (AF1)
+  *              LED matrix timer - TIM16 (auto-reload mode, 1.6 ms interrupt)
+  *              Low power timer - LPTIM (? interrupt)
+  *              RGB PWM:
+  *							  - Red   (PA5) TIM3_CH2 (AF13)
+  *							  - Green (PA4) TIM3_CH3 (AF13)
+  *							  - Blue  (PA2) TIM3_CH1 (AF13)
+  *              TB1/TB2 PWM (MOSFET coil drives):
+  *							  - TB1 (PA1) TIM1_CH4 (AF13)
+  *							  - TB2 (PA0) TIM1_CH3 (AF13)
+  *              Program/Debug - SWD ... PA13 (SWDIO)/PA14 (SWDCK)
+  *
+  *
+  * Usage:       #include ...
+  *              NOTE - ...
+  *
+  * Update 18-Dec-2026:
+  *		
+	*
+  * <h2><center>&copy; Copyright (c) 2023 Puya Semiconductor Co.
+  * All rights reserved.</center></h2>
+  *
+  * This software component is licensed by Puya under BSD 3-Clause license,
+  * the "License"; You may not use this file except in compliance with the
+  * License. You may obtain a copy of the License at:
+  *                        opensource.org/licenses/BSD-3-Clause
+  *
+  ******************************************************************************
+  * @attention
+  *
+  * <h2><center>&copy; Copyright (c) 2016 STMicroelectronics.
+  * All rights reserved.</center></h2>
+  *
+  * This software component is licensed by ST under BSD 3-Clause license,
+  * the "License"; You may not use this file except in compliance with the
+  * License. You may obtain a copy of the License at:
+  *                        opensource.org/licenses/BSD-3-Clause
+  *
+  ******************************************************************************
+  */
+
+/* Includes ------------------------------------------------------------------*/
+#include "main.h"
+#include "gpio_defines.h"
+#include "display.h"
+#include "leds.h"
+#include "slide_switch.h"
+#include "battery.h"
+#include "scheduler.h"
+#include "ui.h"
+#include "adc.h"
+#include "rgb_pwm.h"
+
+/* Private define ------------------------------------------------------------*/
+/* djjw */
+#define INACTIVITY_TIMEOUT	(20000)
+#define DEBUG_DEVELOP				0
+#define SLEEP_ENABLED				0
+
+/* Private variables ---------------------------------------------------------*/
+bool low_power_enable_flag = true; /* global variable to authorize entering low power */
+uint32_t inactivity_timestamp;
+
+/* temporary extern just to test out task rescheduling */
+extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
+
+/* Private user code ---------------------------------------------------------*/
+/* Private macro -------------------------------------------------------------*/
+/* Private function prototypes -----------------------------------------------*/
+void APP_SystemClockConfig(void);
+static void GPIO_Init(void);
+
+/**
+  * @brief  Main program.
+  * @retval int
+  */
+int main(void)
+{
+	uint8_t number_tasks;
+	
+  /* Reset of all peripherals, Initializes the Systick. */
+  HAL_Init();
+  
+  /* Configure the system clock */
+  APP_SystemClockConfig();
+	
+	HAL_Delay(2000); /* safety time delay in case SWD port bricked by firmware ... remove later */
+	
+	/* initialize board-level features */
+	leds_init();
+	adc_init();
+	slide_switch_init();
+	battery_init();
+	scheduler_init();
+	GPIO_Init(); /* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
+	rgb_pwm_init();
+
+	/* initialize ui ... register tasks (note - tasks can be rescheduled or suspended in ui.c using task_id) */
+	number_tasks = ui_init();
+	display_decimal(display_top, number_tasks);
+	HAL_Delay(1000);
+	display_clear();
+
+#if !DEBUG_DEVELOP
+
+	
+#endif
+	
+#if DEBUG_DEVELOP
+	
+	/* Basic hex file */
+	while(1)
+	{
+		display_led_toggle(rocket);
+		HAL_Delay(1000);
+	}
+	
+#endif
+	
+  while(1)
+	{				
+		/* monitor charging indicator */
+		low_power_enable_flag = battery_get_charging_state();
+		
+		scheduler_run_tasks();
+		
+#if SLEEP_ENABLED
+		/* put system in low power if inactive for a period of time */
+		if(HAL_GetTick() > inactivity_timestamp + INACTIVITY_TIMEOUT)
+		{
+			ui_enter_low_power(low_power_enable_flag, false); /* enter low power without fade-out (just shut down) */
+			
+			/* restart after wake-up */
+			ui_wakeup();
+			inactivity_timestamp = HAL_GetTick();
+		}
+#endif
+	}	
+}
+
+/**
+  * @brief  System Clock Configuration
+  * @param  None
+  * @retval None
+	*
+	*	djjw ... from Puya code examples - mostly defaults, changed HSI calibration to 24MHz (sets HSI to 24MHz)
+	*
+  */
+void APP_SystemClockConfig(void)
+{
+  RCC_OscInitTypeDef RCC_OscInitStruct = {0};
+  RCC_ClkInitTypeDef RCC_ClkInitStruct = {0};
+
+  /* Oscillator Configuration */
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE | RCC_OSCILLATORTYPE_HSI | RCC_OSCILLATORTYPE_LSI | RCC_OSCILLATORTYPE_LSE; /* Select oscillators HSE, HSI, LSI, LSE */
+  RCC_OscInitStruct.HSIState = RCC_HSI_ON;                          /* Enable HSI */
+#if defined(RCC_HSIDIV_SUPPORT)
+  RCC_OscInitStruct.HSIDiv = RCC_HSI_DIV1;                          /* HSI not divided */
+#endif
+  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_24MHz; /* Configure HSI clock as 8MHz ... djjw changed to 24MHz */
+  RCC_OscInitStruct.HSEState = RCC_HSE_OFF;                         /* Disable HSE */
+  /*RCC_OscInitStruct.HSEFreq = RCC_HSE_16_32MHz;*/
+  RCC_OscInitStruct.LSIState = RCC_LSI_OFF;                         /* Disable LSI */
+  RCC_OscInitStruct.LSEState = RCC_LSE_OFF;                         /* Disable LSE */
+  /*RCC_OscInitStruct.LSEDriver = RCC_LSEDRIVE_MEDIUM;*/
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_OFF;                     /* Disable PLL */
+  /*RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;*/          /* Select HSI as PLL source */
+  /* Configure oscillators */
+  if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+  {
+    APP_ErrorHandler();
+  }
+
+  /* Clock source configuration */
+  RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1; /* Select clock types HCLK, SYSCLK, PCLK1 */
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSISYS; /* Select HSISYS as the system clock */
+  RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;     /* AHB clock not divide */
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV1;      /* APB clock not divided */
+  /* Configure clock source */
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_0) != HAL_OK)
+  {
+    APP_ErrorHandler();
+  }	
+}
+
+/**
+  * @brief  GPIO Config
+  * @param  None
+  * @retval None
+	*
+	*	djjw ... mapping Geek Bar Pulse PCB to GPIOs
+	*				-> (https://github.com/schlae/VapeRE/tree/main/BD0027
+	*
+	*	copied from PUYA SDK example
+	*
+  */
+static void GPIO_Init(void)
+{	
+	/* enable GPIO port clock(s) */
+	__HAL_RCC_GPIOF_CLK_ENABLE();
+	
+	/* declare an init structure */
+	GPIO_InitTypeDef GPIO_InitStruct = {0};	
+	
+	/* initialize GPIO Port F LED pin as output */
+	GPIO_InitStruct.Pin = GPIO_PIN_2;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_PULLUP;
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+	
+	HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
+}
+
+/**
+  * @brief  This function is executed in case of error occurrence.
+  * @param  None
+  * @retval None
+  */
+void APP_ErrorHandler(void)
+{
+  /* Infinite loop */
+  while (1)
+  {
+  }
+}
+
+#ifdef  USE_FULL_ASSERT
+/**
+  * @brief  Reports the name of the source file and the source line number
+  *         where the assert_param error has occurred.
+  * @param  file: pointer to the source file name
+  * @param  line: assert_param error line source number
+  * @retval None
+  */
+void assert_failed(uint8_t *file, uint32_t line)
+{
+  /* User can add his own implementation to report the file name and line number,
+     for example: printf("Wrong parameters value: file %s on line %d\r\n", file, line)  */
+  /* Infinite loop */
+  while (1)
+  {
+  }
+}
+#endif /* USE_FULL_ASSERT */
+
+/************************ (C) COPYRIGHT Puya *****END OF FILE******************/
