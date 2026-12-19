@@ -241,10 +241,20 @@ void APP_SystemClockConfig(void)
 static void GPIO_Init(void)
 {	
 	/* enable GPIO port clock(s) */
+	__HAL_RCC_GPIOA_CLK_ENABLE();
 	__HAL_RCC_GPIOF_CLK_ENABLE();
 	
 	/* declare an init structure */
-	GPIO_InitTypeDef GPIO_InitStruct = {0};	
+	GPIO_InitTypeDef GPIO_InitStruct = {0};
+	
+	/* initialize GPIO Port A MOSFET Coil Drive pin as output */
+	GPIO_InitStruct.Pin = GPIO_PIN_1;
+	GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+	GPIO_InitStruct.Pull = GPIO_PULLUP;
+	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+	
+	HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 1);
 	
 	/* initialize GPIO Port F LED pin as output */
 	GPIO_InitStruct.Pin = GPIO_PIN_2;
