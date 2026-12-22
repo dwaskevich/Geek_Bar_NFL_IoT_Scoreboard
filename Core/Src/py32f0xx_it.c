@@ -42,6 +42,7 @@
 /* Private user code ---------------------------------------------------------*/
 /* External variables --------------------------------------------------------*/
 extern TIM_HandleTypeDef    htim16;
+extern UART_HandleTypeDef		huart1;
 
 /******************************************************************************/
 /*           Cortex-M0+ Processor Interruption and Exception Handlers          */ 
@@ -91,6 +92,17 @@ void SysTick_Handler(void)
 /* For the available peripheral interrupt handler names,                      */
 /* please refer to the startup file.                                          */
 /******************************************************************************/
+
+/**
+  * @brief This function handles USART1 Interrupt.
+	*
+	*	djjw ... copied from PY32F0xx Firmware Master SDK download (USART_HyperTerminal_IT code example)
+	*
+  */
+void USART1_IRQHandler(void)
+{
+  HAL_UART_IRQHandler(&huart1);
+}
 
 /**
   * @brief This function handles TIM16 Interrupt .

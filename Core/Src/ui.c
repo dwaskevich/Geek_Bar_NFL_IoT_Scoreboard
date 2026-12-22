@@ -58,18 +58,18 @@ uint8_t ui_init(void)
 	
 	heartbeat_task_id = scheduler_register_task(heartbeat, 500, DEFAULT_PRIORITY);
 	task_count++;
-	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
-	task_count++;
-	rotate_cycle_cw_task_id = scheduler_register_task(rotate_cycle_cw, MEDIUM, DEFAULT_PRIORITY);
-	task_count++;
+//	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
+//	task_count++;
+//	rotate_cycle_cw_task_id = scheduler_register_task(rotate_cycle_cw, MEDIUM, DEFAULT_PRIORITY);
+//	task_count++;
 	rotate_cycle_ccw_task_id = scheduler_register_task(rotate_cycle_ccw, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 	rotate_cycle_alternate_task_id = scheduler_register_task(rotate_cycle_alternate, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
-	battery_status_task_id = scheduler_register_task(post_battery_status, 1000, DEFAULT_PRIORITY);
-	task_count++;
-	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, 1250, DEFAULT_PRIORITY);
-	task_count++;
+//	battery_status_task_id = scheduler_register_task(post_battery_status, 1000, DEFAULT_PRIORITY);
+//	task_count++;
+//	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, 1250, DEFAULT_PRIORITY);
+//	task_count++;
 	charging_status_task_id = scheduler_register_task(post_charging_status, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 	run_test_patterns_task_id = scheduler_register_task(run_test_patterns, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -78,7 +78,7 @@ uint8_t ui_init(void)
 	task_count++;
 	rgb_pwm_animation_task_id = scheduler_register_task(rgb_pwm_run_animation, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
-	wifi_power_task_id = scheduler_register_task(wifi_power, 3000, DEFAULT_PRIORITY);
+//	wifi_power_task_id = scheduler_register_task(wifi_power, 3000, DEFAULT_PRIORITY);
 	return task_count;
 }
 
@@ -499,7 +499,7 @@ void run_debug_test(taskId_t id)
 void wifi_power(taskId_t id)
 {
 	(void) id;	
-//	HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_1);
+	HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_1);
 //	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 1);
 	display_led_toggle(bar_top_left);
 }

@@ -102,4 +102,35 @@ void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef *htim)
 	
 }
 
+/**
+  * @brief Initialize USART-related MSP
+	*
+	*	djjw ... copied from PY32F0xx Firmware Master SDK download (USART_HyperTerminal_IT code example)
+	*
+  */
+void HAL_UART_MspInit(UART_HandleTypeDef *huart)
+{
+	if(huart->Instance==USART1)
+	{
+		/* Enable clock */
+		__HAL_RCC_USART1_CLK_ENABLE();
+		__HAL_RCC_GPIOA_CLK_ENABLE();
+
+		/**USART1 pin configuration (RX-only from ESP-12F WiFi module)
+			PA3     ------> USART1_RX (AF1)
+			*/
+		GPIO_InitTypeDef  GPIO_InitStruct = {0};
+		GPIO_InitStruct.Pin = GPIO_PIN_3;
+		GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+		GPIO_InitStruct.Pull = GPIO_PULLUP;
+		GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+		GPIO_InitStruct.Alternate = GPIO_AF1_USART1;
+		HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+		/* Enable NVIC */
+		HAL_NVIC_SetPriority(USART1_IRQn, 0, 1);
+		HAL_NVIC_EnableIRQ(USART1_IRQn);
+	}
+}
+
 /************************ (C) COPYRIGHT Puya *****END OF FILE******************/

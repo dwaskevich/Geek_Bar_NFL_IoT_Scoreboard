@@ -203,6 +203,8 @@ void display_hex(uint8_t display, uint16_t value)
 				{
 					while(i < NUM_DIGITS)
 					{
+						if(1 == i)
+							display_seven_segment(seven_segment_displays[display][i], value);
 						if(2 == i)
 							display_seven_segment(seven_segment_displays[display][i], CLEAR_DISPLAY);
 						i++;

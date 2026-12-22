@@ -94,19 +94,25 @@
 #include "ui.h"
 #include "adc.h"
 #include "rgb_pwm.h"
+#include "uart.h"
 
 /* Private define ------------------------------------------------------------*/
 /* djjw */
 #define INACTIVITY_TIMEOUT	(20000)
-#define DEBUG_DEVELOP				0
+#define DEBUG_DEVELOP				1
 #define SLEEP_ENABLED				0
+#define UART_FIFO_SIZE			12
 
 /* Private variables ---------------------------------------------------------*/
 bool low_power_enable_flag = true; /* global variable to authorize entering low power */
 uint32_t inactivity_timestamp;
+volatile uint8_t rxFIFO[UART_FIFO_SIZE];
+uint8_t rxByte;
+bool rxPacketReady = 0;
 
 /* temporary extern just to test out task rescheduling */
 extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
+extern UART_HandleTypeDef huart1;
 
 /* Private user code ---------------------------------------------------------*/
 /* Private macro -------------------------------------------------------------*/
@@ -128,7 +134,7 @@ int main(void)
   /* Configure the system clock */
   APP_SystemClockConfig();
 	
-	HAL_Delay(2000); /* safety time delay in case SWD port bricked by firmware ... remove later */
+//	HAL_Delay(2000); /* safety time delay in case SWD port bricked by firmware ... remove later */
 	
 	/* initialize board-level features */
 	leds_init();
@@ -138,12 +144,15 @@ int main(void)
 	scheduler_init();
 	GPIO_Init(); /* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
 	rgb_pwm_init();
+	uart_init();
 
 	/* initialize ui ... register tasks (note - tasks can be rescheduled or suspended in ui.c using task_id) */
 	number_tasks = ui_init();
 	display_decimal(display_top, number_tasks);
 	HAL_Delay(1000);
 	display_clear();
+	
+	HAL_UART_Receive_IT(&huart1, &rxByte, 1); /* start UART in interrupt mode */
 
 #if !DEBUG_DEVELOP
 
@@ -151,12 +160,22 @@ int main(void)
 #endif
 	
 #if DEBUG_DEVELOP
-	
 	/* Basic hex file */
 	while(1)
 	{
-		display_led_toggle(rocket);
-		HAL_Delay(1000);
+		scheduler_run_tasks();
+		if(true == rxPacketReady)
+		{
+			for(uint8_t i = 0; i < UART_FIFO_SIZE; i++)
+			{
+				display_hex(display_top, rxFIFO[i]);
+				display_decimal(display_bottom, i + 1);
+				HAL_Delay(1000);
+			}
+			rxPacketReady = 0;
+		}
+//		display_led_toggle(rocket);
+//		HAL_Delay(250);
 	}
 	
 #endif
@@ -263,6 +282,31 @@ static void GPIO_Init(void)
 	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
 	
 	HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+	static uint8_t byteIndex = 0;
+	static bool packetStarted = false;
+	if (huart->Instance == USART1)
+	{
+		if(0xaa == rxByte)
+		{
+			byteIndex = 0;
+			packetStarted = true;
+			rxFIFO[byteIndex++] = rxByte;
+		}
+		else if(true == packetStarted)
+		{
+			rxFIFO[byteIndex++] = rxByte;
+			if(byteIndex >= UART_FIFO_SIZE)
+			{
+				rxPacketReady = true;
+				packetStarted = false;
+			}
+		}
+		HAL_UART_Receive_IT(&huart1, &rxByte, 1); /* restart UART Rx interrupt */
+	}
 }
 
 /**
