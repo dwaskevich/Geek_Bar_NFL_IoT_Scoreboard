@@ -43,6 +43,8 @@ battery_status_t battery_status;
 
 /* extern needed to access inactivity timer in main.c */
 extern uint32_t inactivity_timestamp;
+extern uint8_t previousChecksum;
+extern slide_switch_position_t system_state;
 
 /* declare task id's */
 taskId_t heartbeat_task_id, slide_switch_task_id, rotate_cycle_cw_task_id, rotate_cycle_ccw_task_id, \
@@ -66,10 +68,10 @@ uint8_t ui_init(void)
 //	task_count++;
 //	rotate_cycle_alternate_task_id = scheduler_register_task(rotate_cycle_alternate, TASK_DISABLED, DEFAULT_PRIORITY);
 //	task_count++;
-//	battery_status_task_id = scheduler_register_task(post_battery_status, 1000, DEFAULT_PRIORITY);
-//	task_count++;
-//	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, 1250, DEFAULT_PRIORITY);
-//	task_count++;
+	battery_status_task_id = scheduler_register_task(post_battery_status, TASK_DISABLED, DEFAULT_PRIORITY);
+	task_count++;
+	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, TASK_DISABLED, DEFAULT_PRIORITY);
+	task_count++;
 	charging_status_task_id = scheduler_register_task(post_charging_status, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 //	run_test_patterns_task_id = scheduler_register_task(run_test_patterns, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -132,7 +134,7 @@ void ui_wakeup(void)
 void heartbeat(taskId_t id)
 {
 	(void) id;
-	display_led_toggle(lightning_bolt);
+	display_led_toggle(rocket);
 }
 
 void slide_switch_process_events(taskId_t id)
@@ -160,15 +162,28 @@ void slide_switch_process_events(taskId_t id)
 				{
 					case SWITCH_CLOSED:
 						/* prepare for and enter low power mode */
+						display_clear();
+						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						ui_enter_low_power(low_power_enable_flag, true);
+						system_state = SWITCH_NORMAL;
 						break;
 					case SWITCH_NORMAL:
 						/* prepare for and enter game mode */
+						system_state = SWITCH_NORMAL;
+						display_clear();
+						previousChecksum = 0;
+						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_resume_all_tasks();
 						break;
 					case SWITCH_PULSE:
 						/* prepare for and enter charging mode */
-
+						system_state = SWITCH_PULSE;
+						display_clear();
+						rgb_pwm_set_duty(0, 0, 0);
+						scheduler_reschedule_task(battery_status_task_id, 1000, DEFAULT_PRIORITY);
+						scheduler_reschedule_task(battery_voltage_task_id, 1250, DEFAULT_PRIORITY);
 						break;
 					
 					default:

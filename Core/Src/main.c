@@ -110,6 +110,7 @@ volatile uint8_t rxFIFO[UART_FIFO_SIZE];
 uint8_t previousChecksum = 0;
 uint8_t rxByte;
 bool rxPacketReady = 0;
+slide_switch_position_t system_state = SWITCH_NORMAL;
 
 /* enum to define game status (i.e. pre-game/game-day, live, final */
 enum 
@@ -120,6 +121,7 @@ enum
 	FINAL
 };
 
+/* UART packet from WiFi module with game stats */
 typedef struct __attribute__((packed)) {
     uint8_t state;      // 0=None, 1=Pre, 2=Live, 3=Final
     uint8_t gb_score;
@@ -134,8 +136,8 @@ typedef struct __attribute__((packed)) {
 
 volatile GameState_t game_state = {0};
 
-/* temporary extern just to test out task rescheduling */
-extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
+///* temporary extern just to test out task rescheduling */
+//extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
 
 extern UART_HandleTypeDef huart1;
 
@@ -227,41 +229,56 @@ int main(void)
 		/* run scheduled tasks */
 		scheduler_run_tasks();
 		
-		/* process new game info */
-		if(true == rxPacketReady)
-		{
-			display_led_toggle(tear_drop);
-			if(previousChecksum != rxFIFO[UART_FIFO_SIZE - 1])
-			{
-				display_decimal(display_top, game_state.gb_score);
-				display_decimal(display_bottom, game_state.opp_score);
-				display_group_fill(cycle, game_state.quarter);
-				display_group_fill(arc_top, game_state.gb_timeouts);
-				display_group_fill(arc_bottom, game_state.opp_timeouts);
-				if(game_state.state == FINAL)
-				{
-					if(game_state.gb_score > game_state.opp_score)
-						rgb_pwm_set_duty(512, PWM_MAX, 0);
-					else if(game_state.gb_score == game_state.opp_score)
-						rgb_pwm_set_duty(500, 500, 0);
-					else rgb_pwm_set_duty(512, 0, 0);
-				}
-				else if(game_state.state == LIVE)
-				{
-					if(game_state.gb_score > game_state.opp_score)
-						rgb_pwm_set_duty(0, 512, 0);
-					else if(game_state.gb_score == game_state.opp_score)
-						rgb_pwm_set_duty(512, 512, 0);
-					else rgb_pwm_set_duty(512, 0, 0);
-				}
-				else if(game_state.state == PRE_GAME)
-				{
-					rgb_pwm_set_duty(0, 0, 512);
-				}
-				previousChecksum = rxFIFO[UART_FIFO_SIZE - 1];
-			}
-			rxPacketReady = false;
-		}
+		switch (system_state)
+    {
+    	case SWITCH_CLOSED: /* low-power/off position */
+				
+    		break;
+    	case SWITCH_NORMAL:
+					/* process new game info */
+					if(true == rxPacketReady)
+					{
+						display_led_toggle(tear_drop);
+						if(previousChecksum != rxFIFO[UART_FIFO_SIZE - 1])
+						{
+							display_decimal(display_top, game_state.gb_score);
+							display_decimal(display_bottom, game_state.opp_score);
+							display_group_fill(cycle, game_state.quarter);
+							display_group_fill(arc_top, game_state.gb_timeouts);
+							display_group_fill(arc_bottom, game_state.opp_timeouts);
+							if(game_state.state == FINAL)
+							{
+								if(game_state.gb_score > game_state.opp_score)
+									rgb_pwm_set_duty(512, PWM_MAX, 0);
+								else if(game_state.gb_score == game_state.opp_score)
+									rgb_pwm_set_duty(500, 500, 0);
+								else rgb_pwm_set_duty(512, 0, 0);
+							}
+							else if(game_state.state == LIVE)
+							{
+								if(game_state.gb_score > game_state.opp_score)
+									rgb_pwm_set_duty(0, 512, 0);
+								else if(game_state.gb_score == game_state.opp_score)
+									rgb_pwm_set_duty(512, 512, 0);
+								else rgb_pwm_set_duty(512, 0, 0);
+							}
+							else if(game_state.state == PRE_GAME)
+							{
+								rgb_pwm_set_duty(0, 0, 512);
+							}
+							previousChecksum = rxFIFO[UART_FIFO_SIZE - 1];
+						}
+						rxPacketReady = false;
+					}
+    		break;
+    	case SWITCH_PULSE: /* charging mode */
+				
+			
+    		break;
+    	default:
+    		break;
+    }
+
 		
 #if SLEEP_ENABLED
 		/* put system in low power if inactive for a period of time */
