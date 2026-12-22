@@ -58,26 +58,26 @@ uint8_t ui_init(void)
 	
 	heartbeat_task_id = scheduler_register_task(heartbeat, 500, DEFAULT_PRIORITY);
 	task_count++;
-//	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
-//	task_count++;
+	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
+	task_count++;
 //	rotate_cycle_cw_task_id = scheduler_register_task(rotate_cycle_cw, MEDIUM, DEFAULT_PRIORITY);
 //	task_count++;
-	rotate_cycle_ccw_task_id = scheduler_register_task(rotate_cycle_ccw, TASK_DISABLED, DEFAULT_PRIORITY);
-	task_count++;
-	rotate_cycle_alternate_task_id = scheduler_register_task(rotate_cycle_alternate, TASK_DISABLED, DEFAULT_PRIORITY);
-	task_count++;
+//	rotate_cycle_ccw_task_id = scheduler_register_task(rotate_cycle_ccw, TASK_DISABLED, DEFAULT_PRIORITY);
+//	task_count++;
+//	rotate_cycle_alternate_task_id = scheduler_register_task(rotate_cycle_alternate, TASK_DISABLED, DEFAULT_PRIORITY);
+//	task_count++;
 //	battery_status_task_id = scheduler_register_task(post_battery_status, 1000, DEFAULT_PRIORITY);
 //	task_count++;
 //	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, 1250, DEFAULT_PRIORITY);
 //	task_count++;
 	charging_status_task_id = scheduler_register_task(post_charging_status, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
-	run_test_patterns_task_id = scheduler_register_task(run_test_patterns, TASK_DISABLED, DEFAULT_PRIORITY);
-	task_count++;
-	run_debug_test_task_id = scheduler_register_task(run_debug_test, TASK_DISABLED, DEFAULT_PRIORITY);
-	task_count++;
-	rgb_pwm_animation_task_id = scheduler_register_task(rgb_pwm_run_animation, TASK_DISABLED, DEFAULT_PRIORITY);
-	task_count++;
+//	run_test_patterns_task_id = scheduler_register_task(run_test_patterns, TASK_DISABLED, DEFAULT_PRIORITY);
+//	task_count++;
+//	run_debug_test_task_id = scheduler_register_task(run_debug_test, TASK_DISABLED, DEFAULT_PRIORITY);
+//	task_count++;
+//	rgb_pwm_animation_task_id = scheduler_register_task(rgb_pwm_run_animation, TASK_DISABLED, DEFAULT_PRIORITY);
+//	task_count++;
 	wifi_power_task_id = scheduler_register_task(wifi_power, 5000, DEFAULT_PRIORITY);
 	return task_count;
 }
@@ -159,30 +159,16 @@ void slide_switch_process_events(taskId_t id)
 				switch (position)
 				{
 					case SWITCH_CLOSED:
-						scheduler_reschedule_task(run_test_patterns_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
-						display_group_fill(arc_bottom, SWITCH_CLOSED + 1);
+						/* prepare for and enter low power mode */
 						ui_enter_low_power(low_power_enable_flag, true);
 						break;
 					case SWITCH_NORMAL:
-						scheduler_reschedule_task(run_test_patterns_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
-						rgb_pwm_set_duty(0, 0, 0);
-						display_clear();
+						/* prepare for and enter game mode */
 						scheduler_resume_all_tasks();
-						display_group_fill(arc_bottom, SWITCH_NORMAL + 1);
 						break;
 					case SWITCH_PULSE:
-						rgb_pwm_set_duty(0, 0, 0);
-						display_clear();
-						display_group_fill(arc_bottom, SWITCH_PULSE + 1);
-					
-						/* prepare for and run test patterns */
-						scheduler_suspend_task(heartbeat_task_id);
-						scheduler_suspend_task(rotate_cycle_cw_task_id);
-						scheduler_suspend_task(rotate_cycle_alternate_task_id);
-						scheduler_suspend_task(battery_status_task_id);
-						scheduler_suspend_task(battery_voltage_task_id);
-						scheduler_reschedule_task(run_test_patterns_task_id, 10, DEFAULT_PRIORITY);
-						scheduler_resume_task(run_test_patterns_task_id);
+						/* prepare for and enter charging mode */
+
 						break;
 					
 					default:

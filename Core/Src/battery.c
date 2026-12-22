@@ -139,6 +139,5 @@ battery_status_t battery_get_status(void)
 void charging_exti_callback(void)
 {
 	/* still in interrupt context ... just reschedule task to run and exit */
-	scheduler_reschedule_task(charging_status_task_id, 250, DEFAULT_PRIORITY);
-	
+	scheduler_reschedule_task(charging_status_task_id, 250, DEFAULT_PRIORITY);	
 }
