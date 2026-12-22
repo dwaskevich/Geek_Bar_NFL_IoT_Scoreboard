@@ -56,7 +56,7 @@ uint8_t ui_init(void)
 {
 	uint8_t task_count = 0;
 	
-	heartbeat_task_id = scheduler_register_task(heartbeat, 500, DEFAULT_PRIORITY);
+	heartbeat_task_id = scheduler_register_task(heartbeat, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 //	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
 //	task_count++;
@@ -132,7 +132,7 @@ void ui_wakeup(void)
 void heartbeat(taskId_t id)
 {
 	(void) id;
-	display_led_toggle(rocket);
+	display_led_toggle(tear_drop);
 }
 
 void slide_switch_process_events(taskId_t id)

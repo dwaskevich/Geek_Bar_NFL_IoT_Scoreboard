@@ -99,7 +99,7 @@
 /* Private define ------------------------------------------------------------*/
 /* djjw */
 #define INACTIVITY_TIMEOUT	(20000)
-#define DEBUG_DEVELOP				1
+#define DEBUG_DEVELOP				0
 #define SLEEP_ENABLED				0
 #define UART_FIFO_SIZE			12
 
@@ -107,11 +107,36 @@
 bool low_power_enable_flag = true; /* global variable to authorize entering low power */
 uint32_t inactivity_timestamp;
 volatile uint8_t rxFIFO[UART_FIFO_SIZE];
+uint8_t previousChecksum = 0;
 uint8_t rxByte;
 bool rxPacketReady = 0;
 
+/* enum to define game status (i.e. pre-game/game-day, live, final */
+enum 
+{
+	NONE = 0,
+	PRE_GAME,
+	LIVE,
+	FINAL
+};
+
+typedef struct __attribute__((packed)) {
+    uint8_t state;      // 0=None, 1=Pre, 2=Live, 3=Final
+    uint8_t gb_score;
+    uint8_t opp_score;
+    uint8_t quarter;
+    char		opp_abbr[4]; // Null-terminated for easy display lookup
+    uint8_t led_mode;   // 0=Idle, 1=Green, 2=Yellow, 3=Red
+    uint8_t flags;        // Bit 0: GB Home, Bit 1: Error
+		uint8_t gb_timeouts;  // 0..3
+    uint8_t opp_timeouts; // 0..3
+} GameState_t;
+
+volatile GameState_t game_state = {0};
+
 /* temporary extern just to test out task rescheduling */
 extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
+
 extern UART_HandleTypeDef huart1;
 
 /* Private user code ---------------------------------------------------------*/
@@ -134,22 +159,20 @@ int main(void)
   /* Configure the system clock */
   APP_SystemClockConfig();
 	
-//	HAL_Delay(2000); /* safety time delay in case SWD port bricked by firmware ... remove later */
-	
 	/* initialize board-level features */
 	leds_init();
 	adc_init();
 	slide_switch_init();
 	battery_init();
 	scheduler_init();
-	GPIO_Init(); /* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
+	GPIO_Init(); /* djjw - initialize pins (note - RGB PWM & UART Rx pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
 	rgb_pwm_init();
 	uart_init();
 
 	/* initialize ui ... register tasks (note - tasks can be rescheduled or suspended in ui.c using task_id) */
 	number_tasks = ui_init();
 	display_decimal(display_top, number_tasks);
-	HAL_Delay(1000);
+	HAL_Delay(500);
 	display_clear();
 	
 	HAL_UART_Receive_IT(&huart1, &rxByte, 1); /* start UART in interrupt mode */
@@ -160,18 +183,34 @@ int main(void)
 #endif
 	
 #if DEBUG_DEVELOP
-	/* Basic hex file */
+
 	while(1)
 	{
 		scheduler_run_tasks();
 		if(true == rxPacketReady)
 		{
-			for(uint8_t i = 0; i < UART_FIFO_SIZE; i++)
-			{
-				display_hex(display_top, rxFIFO[i]);
-				display_decimal(display_bottom, i + 1);
-				HAL_Delay(1000);
-			}
+//			for(uint8_t i = 0; i < UART_FIFO_SIZE; i++)
+//			{
+//				display_hex(display_top, rxFIFO[i]);
+//				display_decimal(display_bottom, i + 1);
+//				HAL_Delay(1000);
+//			}
+			display_hex(display_top, game_state.state);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.gb_score);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.opp_score);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.quarter);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.led_mode);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.opp_abbr[0]);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.opp_abbr[1]);
+			HAL_Delay(1000);
+			display_hex(display_top, game_state.opp_abbr[2]);
+			HAL_Delay(1000);
 			rxPacketReady = 0;
 		}
 //		display_led_toggle(rocket);
@@ -185,7 +224,43 @@ int main(void)
 		/* monitor charging indicator */
 		low_power_enable_flag = battery_get_charging_state();
 		
+		/* run scheduled tasks */
 		scheduler_run_tasks();
+		
+		/* process new game info */
+		if(true == rxPacketReady)
+		{
+			display_led_toggle(tear_drop);
+			if(previousChecksum != rxFIFO[UART_FIFO_SIZE - 1])
+			{
+				display_decimal(display_top, game_state.gb_score);
+				display_decimal(display_bottom, game_state.opp_score);
+				display_group_fill(cycle, game_state.quarter);
+				display_group_fill(arc_top, game_state.gb_timeouts);
+				display_group_fill(arc_bottom, game_state.opp_timeouts);
+				if(game_state.state == FINAL)
+				{
+					if(game_state.gb_score > game_state.opp_score)
+						rgb_pwm_set_duty(512, PWM_MAX, 0);
+					else if(game_state.gb_score == game_state.opp_score)
+						rgb_pwm_set_duty(500, 500, 0);
+					else rgb_pwm_set_duty(512, 0, 0);
+				}
+				else if(game_state.state == LIVE)
+				{
+					if(game_state.gb_score > game_state.opp_score)
+						rgb_pwm_set_duty(0, 512, 0);
+					else if(game_state.gb_score == game_state.opp_score)
+						rgb_pwm_set_duty(512, 512, 0);
+					else rgb_pwm_set_duty(512, 0, 0);
+				}
+				else if(game_state.state == PRE_GAME)
+				{
+					
+				}
+			}
+			rxPacketReady = false;
+		}
 		
 #if SLEEP_ENABLED
 		/* put system in low power if inactive for a period of time */
@@ -290,19 +365,49 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 	static bool packetStarted = false;
 	if (huart->Instance == USART1)
 	{
-		if(0xaa == rxByte)
+		if(0xAA == rxByte)
 		{
 			byteIndex = 0;
-			packetStarted = true;
 			rxFIFO[byteIndex++] = rxByte;
+		}
+		else if(1 == byteIndex)
+		{
+			if(0x55 == rxByte)
+			{
+				rxFIFO[byteIndex++] = rxByte;
+				packetStarted = true;
+			}
+			else byteIndex = (rxByte == 0xAA) ? 1 : 0; // Handle back-to-back 0xAA
 		}
 		else if(true == packetStarted)
 		{
 			rxFIFO[byteIndex++] = rxByte;
 			if(byteIndex >= UART_FIFO_SIZE)
 			{
-				rxPacketReady = true;
-				packetStarted = false;
+				// Verify XOR checksum (bytes 2..10)
+				uint8_t xsum = 0;
+				for (uint8_t i = 2; i <= 10; i++)
+				{
+						xsum ^= rxFIFO[i];
+				}
+				if(xsum == rxFIFO[11])
+				{
+					game_state.state				= rxFIFO[2];
+					game_state.gb_score			= rxFIFO[3];
+					game_state.opp_score		= rxFIFO[4];
+					game_state.quarter			= rxFIFO[5];
+					game_state.opp_abbr[0]	= (char)rxFIFO[6];
+					game_state.opp_abbr[1]	= (char)rxFIFO[7];
+					game_state.opp_abbr[2]	= (char)rxFIFO[8];
+					game_state.opp_abbr[3]	= '\0';
+					game_state.led_mode			= rxFIFO[9];
+					game_state.flags				= rxFIFO[10];
+					game_state.gb_timeouts	= (rxFIFO[10] >> 2) & 0x03;
+					game_state.opp_timeouts	= (rxFIFO[10] >> 4) & 0x03;
+					
+					rxPacketReady = true;
+					packetStarted = false;					
+				}
 			}
 		}
 		HAL_UART_Receive_IT(&huart1, &rxByte, 1); /* restart UART Rx interrupt */
