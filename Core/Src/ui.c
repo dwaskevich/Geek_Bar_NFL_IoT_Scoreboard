@@ -56,7 +56,7 @@ uint8_t ui_init(void)
 {
 	uint8_t task_count = 0;
 	
-	heartbeat_task_id = scheduler_register_task(heartbeat, TASK_DISABLED, DEFAULT_PRIORITY);
+	heartbeat_task_id = scheduler_register_task(heartbeat, 500, DEFAULT_PRIORITY);
 	task_count++;
 //	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
 //	task_count++;
@@ -78,7 +78,7 @@ uint8_t ui_init(void)
 	task_count++;
 	rgb_pwm_animation_task_id = scheduler_register_task(rgb_pwm_run_animation, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
-//	wifi_power_task_id = scheduler_register_task(wifi_power, 3000, DEFAULT_PRIORITY);
+	wifi_power_task_id = scheduler_register_task(wifi_power, 5000, DEFAULT_PRIORITY);
 	return task_count;
 }
 
@@ -132,7 +132,7 @@ void ui_wakeup(void)
 void heartbeat(taskId_t id)
 {
 	(void) id;
-	display_led_toggle(tear_drop);
+	display_led_toggle(lightning_bolt);
 }
 
 void slide_switch_process_events(taskId_t id)
@@ -498,8 +498,8 @@ void run_debug_test(taskId_t id)
 
 void wifi_power(taskId_t id)
 {
-	(void) id;	
-	HAL_GPIO_TogglePin(GPIOA, GPIO_PIN_1);
-//	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 1);
+	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 0);
 	display_led_toggle(bar_top_left);
+	display_led_toggle(bar_top_right);
+	scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
 }

@@ -256,8 +256,9 @@ int main(void)
 				}
 				else if(game_state.state == PRE_GAME)
 				{
-					
+					rgb_pwm_set_duty(0, 0, 512);
 				}
+				previousChecksum = rxFIFO[UART_FIFO_SIZE - 1];
 			}
 			rxPacketReady = false;
 		}
