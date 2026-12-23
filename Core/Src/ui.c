@@ -43,7 +43,7 @@ battery_status_t battery_status;
 
 /* extern needed to access inactivity timer in main.c */
 extern uint32_t inactivity_timestamp;
-extern uint8_t previousChecksum;
+extern bool force_new_packet;
 extern slide_switch_position_t system_state;
 
 /* declare task id's */
@@ -172,7 +172,7 @@ void slide_switch_process_events(taskId_t id)
 						/* prepare for and enter game mode */
 						system_state = SWITCH_NORMAL;
 						display_clear();
-						previousChecksum = 0;
+						force_new_packet = true;
 						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_resume_all_tasks();

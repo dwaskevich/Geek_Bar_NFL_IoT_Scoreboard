@@ -23,7 +23,7 @@
 
 extern UART_HandleTypeDef huart1;
 extern uint8_t rxByte;
-extern uint8_t previousChecksum;
+extern bool force_new_packet;
 
 /**
   * @brief  Low power stop mode
@@ -40,7 +40,7 @@ void enter_low_power(void)
 	/* shut down UART and make sure rx gpio doesn't back power wifi module */
 	// 1. Wait for any in-flight transmission to finish, then disable UART & IRQ
 	while (__HAL_UART_GET_FLAG(&huart1, UART_FLAG_TC) == RESET) {}
-	previousChecksum = 0;
+	force_new_packet = true;
 	HAL_NVIC_DisableIRQ(USART1_IRQn);
 	__HAL_UART_DISABLE(&huart1);
 		

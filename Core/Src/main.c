@@ -84,6 +84,8 @@
   */
 
 /* Includes ------------------------------------------------------------------*/
+#include <string.h>
+//#include <stdbool.h>
 #include "main.h"
 #include "gpio_defines.h"
 #include "display.h"
@@ -107,7 +109,6 @@
 bool low_power_enable_flag = true; /* global variable to authorize entering low power */
 uint32_t inactivity_timestamp;
 volatile uint8_t rxFIFO[UART_FIFO_SIZE];
-uint8_t previousChecksum = 0;
 uint8_t rxByte;
 bool rxPacketReady = 0;
 slide_switch_position_t system_state = SWITCH_NORMAL;
@@ -134,10 +135,11 @@ typedef struct __attribute__((packed)) {
     uint8_t opp_timeouts; // 0..3
 } GameState_t;
 
-volatile GameState_t game_state = {0};
-
-///* temporary extern just to test out task rescheduling */
-//extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
+//volatile GameState_t game_state = {0};
+GameState_t game_state = {0};
+static GameState_t previous_game_state = {0};
+static bool have_game_stats_changed = false;
+bool force_new_packet = false;
 
 extern UART_HandleTypeDef huart1;
 
@@ -238,8 +240,18 @@ int main(void)
 					/* process new game info */
 					if(true == rxPacketReady)
 					{
-						display_led_toggle(tear_drop);
-						if(previousChecksum != rxFIFO[UART_FIFO_SIZE - 1])
+						display_led_toggle(tear_drop); /* indicate that WiFi traffic is active */
+						
+						if(true == force_new_packet || 0 != memcmp(&game_state, &previous_game_state, sizeof(GameState_t)))
+						{
+							/* make a copy of the current game stats for next comparison */
+							memcpy(&previous_game_state, &game_state, sizeof(GameState_t));
+							force_new_packet = false;
+							have_game_stats_changed = true;
+						}
+						else have_game_stats_changed = false;
+						
+						if(true == have_game_stats_changed)
 						{
 							display_decimal(display_top, game_state.gb_score);
 							display_decimal(display_bottom, game_state.opp_score);
@@ -266,7 +278,6 @@ int main(void)
 							{
 								rgb_pwm_set_duty(0, 0, 512);
 							}
-							previousChecksum = rxFIFO[UART_FIFO_SIZE - 1];
 						}
 						rxPacketReady = false;
 					}
