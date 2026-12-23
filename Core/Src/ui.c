@@ -181,6 +181,7 @@ void slide_switch_process_events(taskId_t id)
 						/* prepare for and enter game mode */
 						system_state = SWITCH_NORMAL;
 						display_clear();
+						scheduler_reschedule_task(heartbeat_task_id, 1250, DEFAULT_PRIORITY);
 						force_new_packet = true;
 						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -189,6 +190,7 @@ void slide_switch_process_events(taskId_t id)
 					case SWITCH_PULSE:
 						/* prepare for and enter charging mode */
 						system_state = SWITCH_PULSE;
+						scheduler_reschedule_task(heartbeat_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						display_clear();
 						rgb_pwm_set_duty(0, 0, 0);
 						scheduler_reschedule_task(battery_status_task_id, 1000, DEFAULT_PRIORITY);
