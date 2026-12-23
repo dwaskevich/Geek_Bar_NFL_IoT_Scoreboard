@@ -53,6 +53,7 @@ void ui_configure_rgb_animation(rgb_color_t color, pwm_animation_style_t animati
 void ui_enter_low_power(bool enable, bool fade_out);
 void ui_wakeup(void);
 void heartbeat(taskId_t id);
+void game_animation(taskId_t id);
 void slide_switch_process_events(taskId_t id);
 void rgb_pwm_run_animation(taskId_t id);
 void rotate_cycle_cw(taskId_t id);

@@ -142,6 +142,7 @@ static bool have_game_stats_changed = false;
 bool force_new_packet = false;
 
 extern UART_HandleTypeDef huart1;
+extern taskId_t game_animation_task_id;
 
 /* Private user code ---------------------------------------------------------*/
 /* Private macro -------------------------------------------------------------*/
@@ -265,9 +266,13 @@ int main(void)
 								else if(game_state.gb_score == game_state.opp_score)
 									rgb_pwm_set_duty(500, 500, 0);
 								else rgb_pwm_set_duty(512, 0, 0);
+								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+								display_led(rocket, 0);
 							}
 							else if(game_state.state == LIVE)
 							{
+								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+								display_led(rocket, 1);
 								if(game_state.gb_score > game_state.opp_score)
 									rgb_pwm_set_duty(0, 512, 0);
 								else if(game_state.gb_score == game_state.opp_score)
@@ -276,6 +281,7 @@ int main(void)
 							}
 							else if(game_state.state == PRE_GAME)
 							{
+								scheduler_reschedule_task(game_animation_task_id, 500, DEFAULT_PRIORITY);
 								rgb_pwm_set_duty(0, 0, 512);
 							}
 						}

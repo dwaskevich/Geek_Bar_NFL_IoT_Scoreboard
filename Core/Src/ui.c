@@ -49,7 +49,7 @@ extern slide_switch_position_t system_state;
 /* declare task id's */
 taskId_t heartbeat_task_id, slide_switch_task_id, rotate_cycle_cw_task_id, rotate_cycle_ccw_task_id, \
 		rotate_cycle_alternate_task_id, battery_status_task_id, battery_voltage_task_id, run_test_patterns_task_id, \
-		charging_status_task_id, rgb_pwm_animation_task_id, wifi_power_task_id;
+		charging_status_task_id, rgb_pwm_animation_task_id, wifi_power_task_id, game_animation_task_id;
 		
 taskId_t run_debug_test_task_id;
 
@@ -58,9 +58,11 @@ uint8_t ui_init(void)
 {
 	uint8_t task_count = 0;
 	
-	heartbeat_task_id = scheduler_register_task(heartbeat, 500, DEFAULT_PRIORITY);
+	heartbeat_task_id = scheduler_register_task(heartbeat, 1250, DEFAULT_PRIORITY);
 	task_count++;
 	slide_switch_task_id = scheduler_register_task(slide_switch_process_events, 2, DEFAULT_PRIORITY);
+	task_count++;
+	game_animation_task_id = scheduler_register_task(game_animation, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 //	rotate_cycle_cw_task_id = scheduler_register_task(rotate_cycle_cw, MEDIUM, DEFAULT_PRIORITY);
 //	task_count++;
@@ -132,6 +134,13 @@ void ui_wakeup(void)
 }
 
 void heartbeat(taskId_t id)
+{
+	(void) id;
+	display_led_toggle(one_top_upper);
+	display_led_toggle(one_bot_upper);
+}
+
+void game_animation(taskId_t id)
 {
 	(void) id;
 	display_led_toggle(rocket);
