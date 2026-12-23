@@ -281,7 +281,7 @@ int main(void)
 							}
 							else if(game_state.state == PRE_GAME)
 							{
-								scheduler_reschedule_task(game_animation_task_id, 500, DEFAULT_PRIORITY);
+								scheduler_reschedule_task(game_animation_task_id, 1250, DEFAULT_PRIORITY);
 								rgb_pwm_set_duty(0, 0, 512);
 							}
 						}
