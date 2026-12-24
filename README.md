@@ -1,7 +1,112 @@
 # Green Bay Packers IoT Scoreboard
-Repurpose of Geek Bar Pulse hardware plus ESP8266 WiFi to pull NFL gameday updates from ESPN endpoint and post live scoring to LED display.
+Repurpose of Geek Bar Pulse disposable vape machine hardware combined with an ESP8266 WiFi module to pull NFL game updates from ESPN endpoint every 30 seconds and post scoring to Geek Bar LED display.
 
-## Hardware:
+Upper 7-segment display shows Green Bay score, lower shows opponent score
+
+Geek Bar Pulse RGB LED ring instantly indicates game status:\
+Blue = no score/pre-game (i.e. game scheduled for this NFL week but not yet started)\
+Yellow = score tied\
+Green = Green Bay winning\
+Red = Green Bay losing
+
+"Rocket ship" icon in center of display indicates game status:\
+Blinking = pre-game (i.e. game scheduled), waiting for start\
+Steady on = game in progress\
+Steady off = game over/final score
+
+Live-game quarter indicated on center 4-segment "cycle" icon (no indication during pre-game)
+
+Remaining time-outs indicated on arc above and below respective team's 7-segment scoring displays (note - timeouts remaining are always 0 after game is final)
+
+"Firmware is running" indicated by heartbeat toggles of small LED ticks next to team scoring displays
+
+WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent team score (toggled on each received packet)
+
+
+## Final build (showing week 15 final score ... Green Bay 27, Miami 7):
+
+![Final Product](Greeb_Bay_Pakers_IoT_Scoreboard.jpg)
+
+# Construction details:
+- WiFi module mounted in emptied-out juice resevoir
+- 3 gold pins for vaporizing coils (GND, TB1, TB2) used for WiFi module interconnect:
+	- GND
+	- Vape coil mosfet drive (TB1 - PA1) controls battery power to ESP-12F WiFi module
+	- Vape machine TB2 sense line (via 1k series resistor on vape machine PCB) carries serial data from WiFi module to PA3
+
+![Internal components](geek_bar_wifi_module_1.jpg)
+
+
+![Internal components](geek_bar_wifi_module_2.jpg)
+
+
+## System Architecture
+### WiFi Module:
+- Arduino sketch uses wifiMulti (from ESP8266WiFiMulti.h) to automatically connect to AP with strongest signal strength from user-supplied list of SSIDs.
+- Once connected, the WiFi module requests a JSON response document from ESPN's NFL scoreboard endpoint every 30 seconds via https GET request:
+	- https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard
+- JSON response is lengthy (it includes entire NFL schedule) so filtering for team-specific data is deserialized directly from HTTP stream
+- Parsed JSON data is packed into 12-byte protocol packet for transport to Geek Bar Pulse via UART:
+
+| Byte # | Field | Description/Value |
+|:------:|:------|:---------------------------------|
+| 0 | Sync1 | 0xAA (Start of frame magic byte 1) |
+| 1 | Sync2 | 0x55 (Start of frame magic byte 2) |
+| 2 | GameState | 0 = No Game, 1 = Scheduled/Pre-Game, 2 = In Progress/Live, 3 = Final |
+| 3 | GB_SCORE | Packers score (0–255, uint8_t) |
+| 4 | OPP_SCORE | Opponent score (0–255, uint8_t) |
+| 5 | PERIOD | Quarter (0 = Pre, 1–4 = Q1–Q4, 5 = OT) |
+| 6-8 | OPP_ABBR | 3-char ASCII opponent abbreviation (e.g., 'M','I','A' or 'C','H','I') |
+| 9 | LED_MODE | Pre-computed hint: 0 = Off/Idle, 1 = Winning (Green), 2 = Tie (Yellow), 3 = Losing (Red) |
+| 10 | FLAGS | Bit 0: 1 if Packers are Home (0 if Away); Bit 1: 1 if Wi-Fi/API error; Bits 2–3: GB_TIMEOUTS (0–3, mask (flags >> 2) & 0x03); Bits 4–5: OPP_TIMEOUTS (0–3, mask (flags >> 4) & 0x03)|
+| 11 | CHECKSUM | XOR checksum of Bytes 2 through 10 (b[2] ^ b[3] ^ ... ^ b[10]) |
+
+### Geek Bar Pulse:
+- WiFi module power controlled via PA1 (TB1 mosfet-driven output)
+- WiFi UART packet received, processed and validated in UART HAL_UART_RxCpltCallback:
+	- Validated via checksum
+	- Populates game_state structure with received data
+	- Sets rxPacketReady flag
+- Main forever loop updates Geek Bar display with new info
+- 3-position slide switch:
+	- "Closed" position --> low power shutdown (essentially "Unit OFF")
+		- Kills power to WiFi module
+		- Shuts down display and RGB PWMs
+		- ~74 uA standby current
+	- "Normal" position --> game mode (essentially "Unit ON")
+		- Energizes WiFi module
+		- Turns on display and RGB LEDs
+		- ~130 mA
+	- "Pulse" position --> charging mode/display
+		- Switches display to battery charge percentage and voltage
+		- WiFi still active in background
+		- ~130 mA
+- 650mAHr lithium battery
+	- ~5 hour run time on game day (from full charge)
+
+## Hardware - ESP-12F WeMOS D1 Mini WiFi module:
+![alt text](image.png)
+- https://www.amazon.com/YEJMKJ-NodeMcu-Internet-Development-Compatible/dp/B0CDRK14DC/ref=sr_1_2_sspa
+- https://lastminuteengineers.com/wemos-d1-mini-pinout-reference/
+- MCU:
+	- ESP-8266EX 32-bit 80/160MHz Wi-Fi SoC
+	- 4MB serial flash (under metal can)
+- 802.11 b/g/n 2.4GHz Wifi (PCB antenna)
+- Serial Tx used for intra-system communication to Geek Bar MCU
+
+## SDK/IDE:
+- Arduino IDE 2.3.11
+	- USB-to-Serial Driver - CH340G
+	- Board Manager URL (File > Preferences ... Additional Board Manager URLs)
+		- https://arduino.esp8266.com/stable/package_esp8266com_index.json
+	- Tools > Board > Boards Manager ...
+		- Search for "ESP8266" and install the "esp8266 by ESP8266 Community" package
+	- Install ArduinoJson (v7.x) by Benoit Blanchon via Arduino IDE Library Manager
+	- Board selection:
+		- Tools > Board ... select LOLIN(WEMOS) D1 R2 & mini (under ESP8266 Boards section)
+
+
+## Hardware - Geek Bar Pulse:
 - MCU:
 	- Puya PY32f030EK28 Cortex-M0
 	- 64k Flash, 8k SRAM, 32-QFN 5x5 package
@@ -11,8 +116,6 @@ Repurpose of Geek Bar Pulse hardware plus ESP8266 WiFi to pull NFL gameday updat
 - LP4068 800 mA single-chip linear charger for single-cell Li-ion battery
 - USB-C charging port (5.1k pull-downs on CC1/CC2 for USB-C PD)
 	- SWD interface (SWDIO, SWCLK) routed to CC1, CC2 for external flash programming
-
-
 
 ## SDK/IDE:
 - Puya PY32F0xx_Firmware-master SDK
@@ -65,7 +168,7 @@ Repurpose of Geek Bar Pulse hardware plus ESP8266 WiFi to pull NFL gameday updat
 		- https://www.visualmicro.com/page/Creating-a-Raspberry-Pi-Debug-Probe-(CMSIS-DAP).aspx
 	
 
-## Wiring:
+## Program/Debug Wiring:
 ![J-Link Setup](JLink_setup_1.jpg)
 ![J-Link Setup](JLink_setup_2.jpg)
 - SWD interface exposed on USB-C charging port (CC1/CC2)
@@ -83,7 +186,7 @@ Repurpose of Geek Bar Pulse hardware plus ESP8266 WiFi to pull NFL gameday updat
 	- Blue - PA2
 - Charging indicator from LP4068 Li-Ion controller - PF1
 - Charge current programming output - PF0
-- Slide switch - PA7 (pulls low in one position, high in remaining two)
+- Slide switch - PA7 (pulls low in one position, high in remaining two ... use ADC to resolve position)
 - LED matrix (53 display elements/LEDs)
 	- 7 x 8 matrix
 	- Refer to leds.h for mapping
@@ -94,17 +197,16 @@ Repurpose of Geek Bar Pulse hardware plus ESP8266 WiFi to pull NFL gameday updat
 
 ## Peripheral setup:
 - LED matrix timer - TIM16 (auto-reload mode, 1.6 ms interrupt)
-- Low power timer - LPTIM (? interrupt)
 - RGB LED PWM:
 	- Red   (PA5) TIM3_CH2 (AF13)
 	- Green (PA4) TIM3_CH3 (AF13)
 	- Blue  (PA2) TIM3_CH1 (AF13)
-- TB1/TB2 PWM (MOSFET coil drives):
-	- TB1 (PA1) TIM1_CH4 (AF13)
-	- TB2 (PA0) TIM1_CH3 (AF13)
+- WiFi module power control ... TB1 MOSFET coil drive:
+	- PA1
+- USART1 ... re-purpose TB2 sense input (PA3) via AF registers:
+	- Rx-only (UART_MODE_RX)
+	- PA3 (AF1)
 - Program/Debug - SWD ... PA13 (SWDIO)/PA14 (SWDCK)
-- UART - USART1 ... re-purpose SWD via AF registers:
-	- Rx = PA13 (AF8), Tx = PA14 (AF1)
 
 
  
