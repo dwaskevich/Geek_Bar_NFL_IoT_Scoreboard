@@ -23,7 +23,7 @@ Remaining time-outs indicated on arc above and below respective team's 7-segment
 WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent team score (toggled on each received packet)
 
 
-## Final build (showing week 15 final score ... Green Bay 27, Miami 7):
+## Final build (showing week 15 final score ... Green Bay 28, Miami 7):
 
 ![Final Product](Greeb_Bay_Pakers_IoT_Scoreboard.jpg)
 
