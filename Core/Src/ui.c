@@ -513,7 +513,5 @@ void run_debug_test(taskId_t id)
 void wifi_power(taskId_t id)
 {
 	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 0);
-	display_led_toggle(bar_top_left);
-	display_led_toggle(bar_top_right);
 	scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
 }

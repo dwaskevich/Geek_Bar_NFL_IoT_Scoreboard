@@ -16,6 +16,8 @@ Steady off = game over/final score
 
 Live-game quarter indicated on center 4-segment "cycle" icon (no indication during pre-game)
 
+Possession indicated by horizontal bar below top score / above bottom score (only available during live game)
+
 Remaining time-outs indicated on arc above and below respective team's 7-segment scoring displays (note - timeouts remaining are always 0 after game is final)
 
 "Firmware is running" indicated by heartbeat toggles of small LED ticks next to team scoring displays
@@ -58,7 +60,7 @@ WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent te
 | 5 | PERIOD | Quarter (0 = Pre, 1–4 = Q1–Q4, 5 = OT) |
 | 6-8 | OPP_ABBR | 3-char ASCII opponent abbreviation (e.g., 'M','I','A' or 'C','H','I') |
 | 9 | LED_MODE | Pre-computed hint: 0 = Off/Idle, 1 = Winning (Green), 2 = Tie (Yellow), 3 = Losing (Red) |
-| 10 | FLAGS | Bit 0: 1 if Packers are Home (0 if Away); Bit 1: 1 if Wi-Fi/API error; Bits 2–3: GB_TIMEOUTS (0–3, mask (flags >> 2) & 0x03); Bits 4–5: OPP_TIMEOUTS (0–3, mask (flags >> 4) & 0x03)|
+| 10 | FLAGS | Bit 0: 1 if Packers are Home (0 if Away); Bit 1: 1 if Wi-Fi/API error; Bits 2–3: GB_TIMEOUTS (0–3, mask (flags >> 2) & 0x03); Bits 4–5: OPP_TIMEOUTS (0–3, mask (flags >> 4) & 0x03); Bits 6–7: POSSESSION (0–2, mask (flags >> 6) & 0x03)|
 | 11 | CHECKSUM | XOR checksum of Bytes 2 through 10 (b[2] ^ b[3] ^ ... ^ b[10]) |
 
 ### Geek Bar Pulse:

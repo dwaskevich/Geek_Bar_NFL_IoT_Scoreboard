@@ -14,12 +14,18 @@
   * Geek Bar Pulse reverse engineered documentation:
   *    https://github.com/schlae/VapeRE/tree/main/BD0027
   *              
-  *
   * Hardware:    Puya PY32f030EK28 Cortex-M0
   *              -> 64k Flash, 8k SRAM, 32-QFN 5x5 package
 	*							 https://www.py32.org/en/mcu/PY32F030xx.html
+	*
+	*    					 ESP-12F WeMOS D1 Mini 2.4GHz 802.11 b/g/n WiFi Module
+  *              -> ESP8266 32-bit, 80/160 MHz WiFi SoC
+	*							 -> 4MB serial Flash (under shield)
+	*							 -> Serial Tx used for intra-system communication to Geek Bar MCU
+	*							 https://lastminuteengineers.com/wemos-d1-mini-pinout-reference/  *
   *
-  * IDE:         Keil MDK-ARM v5.43a uVision 5
+  * IDEs:        Keil MDK-ARM v5.43a uVision 5
+  *							 Arduino v2.3.11
   *
   * Wiring:      SWD interface exposed on USB-C charging port (CC1/CC2)
 	*							   -> SWDIO - PA13, SWCLK - PA14
@@ -30,33 +36,28 @@
 	*							   -> https://github.com/schlae/VapeRE/tree/main/BD0027
   *              Charging indicator from LP4068 Li-Ion controller - PF1
   *              Charge current programming output - PF0
-  *              Slide switch - PA7 (pulls low in one position, high in remaining two)
+  *              3-position slide switch - PA7 (use ADC to resolve position)
   *              RGB LED ring (16 tri-color smt LEDs)
   *							  -> Red PA5, Green PA4, Blue PA2
   *							  -> note - each color driven by FET
   *              MOSFET coil drives:
   *							  -> TB1 - PA1, Sense input PA6
   *							  -> TB2 - PA0, Sense input PA3
-  *              Microphone (puff sensor) input:
-  *							  -> PF3
   *
   * Peripheral setup:
-  *              UART - USART1 ... re-purpose SWD via AF registers:
-	*									-> Rx = PA13 (AF8), Tx = PA14 (AF1)
+  *              UART - USART1 ... re-purpose TB2 sense input (PA3) for USART Rx (AF1):
+	*									-> Rx = PA3 (AF1), Tx = N/A (Rx-only)
   *              LED matrix timer - TIM16 (auto-reload mode, 1.6 ms interrupt)
-  *              Low power timer - LPTIM (? interrupt)
   *              RGB PWM:
   *							  - Red   (PA5) TIM3_CH2 (AF13)
   *							  - Green (PA4) TIM3_CH3 (AF13)
   *							  - Blue  (PA2) TIM3_CH1 (AF13)
   *              TB1/TB2 PWM (MOSFET coil drives):
-  *							  - TB1 (PA1) TIM1_CH4 (AF13)
-  *							  - TB2 (PA0) TIM1_CH3 (AF13)
+  *							  - TB1 (PA1) - WiFi module power control
+  *							  - TB2 (PA0) - not used
   *              Program/Debug - SWD ... PA13 (SWDIO)/PA14 (SWDCK)
   *
-  *
-  * Usage:       #include ...
-  *              NOTE - ...
+  * Usage:       
   *
   * Update 18-Dec-2026:
   *		
@@ -133,6 +134,7 @@ typedef struct __attribute__((packed)) {
     uint8_t flags;        // Bit 0: GB Home, Bit 1: Error
 		uint8_t gb_timeouts;  // 0..3
     uint8_t opp_timeouts; // 0..3
+		uint8_t possession;
 } GameState_t;
 
 //volatile GameState_t game_state = {0};
@@ -268,6 +270,8 @@ int main(void)
 								else rgb_pwm_set_duty(512, 0, 0);
 								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 								display_led(rocket, 0);
+								display_group(bar_bottom, 0);
+								display_group(bar_top, 0);
 							}
 							else if(game_state.state == LIVE)
 							{
@@ -278,11 +282,23 @@ int main(void)
 								else if(game_state.gb_score == game_state.opp_score)
 									rgb_pwm_set_duty(512, 512, 0);
 								else rgb_pwm_set_duty(512, 0, 0);
+								if(1 == game_state.possession)
+								{
+									display_group_fill(bar_top, 2);
+									display_group(bar_bottom, 0);
+								}
+								else
+								{
+									display_group_fill(bar_top, 0);
+									display_group(bar_bottom, 2);
+								}
 							}
 							else if(game_state.state == PRE_GAME)
 							{
 								scheduler_reschedule_task(game_animation_task_id, 1250, DEFAULT_PRIORITY);
 								rgb_pwm_set_duty(0, 0, 512);
+								display_group(bar_bottom, 0);
+								display_group(bar_top, 0);
 							}
 						}
 						rxPacketReady = false;
@@ -439,6 +455,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 					game_state.flags				= rxFIFO[10];
 					game_state.gb_timeouts	= (rxFIFO[10] >> 2) & 0x03;
 					game_state.opp_timeouts	= (rxFIFO[10] >> 4) & 0x03;
+					game_state.possession		= (rxFIFO[10] >> 6) & 0x03; // 0=None, 1=GB, 2=Opp
 					
 					rxPacketReady = true;
 					packetStarted = false;					

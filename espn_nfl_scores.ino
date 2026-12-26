@@ -6,6 +6,8 @@
 
 ESP8266WiFiMulti wifiMulti;
 
+// --- Configuration ---
+
 const char* ESPN_URL     = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 const char* TARGET_TEAM  = "GB"; // Green Bay Packers
 
@@ -69,6 +71,7 @@ void fetchAndSendScore() {
       JsonObject compFilter = eventFilter["competitions"].add<JsonObject>();
       compFilter["situation"]["homeTimeouts"] = true;
       compFilter["situation"]["awayTimeouts"] = true;
+      compFilter["situation"]["possession"]   = true;
 
       JsonObject competitorFilter = compFilter["competitors"].add<JsonObject>();
       competitorFilter["homeAway"] = true;
@@ -117,6 +120,9 @@ void fetchAndSendScore() {
             uint8_t gbTimeouts  = 0;
             uint8_t oppTimeouts = 0;
 
+            // Extract Possession (0 = None/Unknown, 1 = GB, 2 = Opponent ... only populated by ESPN during live games)
+            uint8_t possession = 0;
+
             if (pkt.state == 1) {
               gbTimeouts = 3;
               oppTimeouts = 3;
@@ -125,10 +131,16 @@ void fetchAndSendScore() {
               uint8_t awayTO = comp["situation"]["awayTimeouts"] | 3;
               gbTimeouts  = gbIsHome ? homeTO : awayTO;
               oppTimeouts = gbIsHome ? awayTO : homeTO;
+              const char* possId = comp["situation"]["possession"] | "";
+              if (strlen(possId) > 0) {
+                // Green Bay Packers ESPN Team ID is "9" (or compare against saved gbTeamId)
+                possession = (strcmp(possId, "9") == 0) ? 1 : 2;
+              }
             }
 
             pkt.flags |= ((gbTimeouts & 0x03) << 2);
             pkt.flags |= ((oppTimeouts & 0x03) << 4);
+            pkt.flags |= ((possession & 0x03) << 6);
 
             // Compute LED color state
             if (pkt.state >= 2) {
