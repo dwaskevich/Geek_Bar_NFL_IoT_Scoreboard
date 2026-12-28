@@ -59,6 +59,7 @@ void rgb_pwm_run_animation(taskId_t id);
 void rotate_cycle_cw(taskId_t id);
 void rotate_cycle_ccw(taskId_t id);
 void rotate_cycle_alternate(taskId_t id);
+void ui_measure_battery_voltage(taskId_t id);
 void post_battery_status(taskId_t id);
 void post_battery_voltage(taskId_t id);
 void post_charging_status(taskId_t id);

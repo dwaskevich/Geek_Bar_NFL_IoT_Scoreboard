@@ -157,10 +157,8 @@ void enter_low_power(void)
 	
 	HAL_UART_Receive_IT(&huart1, &rxByte, 1); /* start UART in interrupt mode */
 	
-	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 0);
+	HAL_GPIO_WritePin(GPIOA, GPIO_PIN_1, 0); /* power-on WiFi module */
 	HAL_Delay(500);
-	display_led_toggle(bar_top_left);
-	display_led_toggle(bar_top_right);
 	
 	HAL_ResumeTick();
 	HAL_TIM_Base_Start_IT(&htim16);

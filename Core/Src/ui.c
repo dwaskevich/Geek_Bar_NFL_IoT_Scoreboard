@@ -49,7 +49,8 @@ extern slide_switch_position_t system_state;
 /* declare task id's */
 taskId_t heartbeat_task_id, slide_switch_task_id, rotate_cycle_cw_task_id, rotate_cycle_ccw_task_id, \
 		rotate_cycle_alternate_task_id, battery_status_task_id, battery_voltage_task_id, run_test_patterns_task_id, \
-		charging_status_task_id, rgb_pwm_animation_task_id, wifi_power_task_id, game_animation_task_id;
+		charging_status_task_id, rgb_pwm_animation_task_id, wifi_power_task_id, game_animation_task_id, \
+		ui_measure_battery_task_id;
 		
 taskId_t run_debug_test_task_id;
 
@@ -70,6 +71,8 @@ uint8_t ui_init(void)
 //	task_count++;
 //	rotate_cycle_alternate_task_id = scheduler_register_task(rotate_cycle_alternate, TASK_DISABLED, DEFAULT_PRIORITY);
 //	task_count++;
+	ui_measure_battery_task_id = scheduler_register_task(ui_measure_battery_voltage, 2000, DEFAULT_PRIORITY);
+	task_count++;
 	battery_status_task_id = scheduler_register_task(post_battery_status, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -172,6 +175,7 @@ void slide_switch_process_events(taskId_t id)
 					case SWITCH_CLOSED:
 						/* prepare for and enter low power mode */
 						display_clear();
+						scheduler_reschedule_task(ui_measure_battery_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -183,6 +187,7 @@ void slide_switch_process_events(taskId_t id)
 						system_state = SWITCH_NORMAL;
 						display_clear();
 						scheduler_reschedule_task(heartbeat_task_id, 1250, DEFAULT_PRIORITY);
+						scheduler_reschedule_task(ui_measure_battery_task_id, 2000, DEFAULT_PRIORITY);
 						force_new_packet = true;
 						scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
@@ -193,6 +198,7 @@ void slide_switch_process_events(taskId_t id)
 						system_state = SWITCH_PULSE;
 						scheduler_reschedule_task(heartbeat_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+						scheduler_reschedule_task(ui_measure_battery_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 						display_clear();
 						rgb_pwm_set_duty(0, 0, 0);
 						scheduler_reschedule_task(battery_status_task_id, 1000, DEFAULT_PRIORITY);
@@ -252,6 +258,13 @@ void rotate_cycle_alternate(taskId_t id)
 	static uint8_t cycle_segment = 0x05;
 	display_group(cycle, cycle_segment);
 	cycle_segment = ~cycle_segment;
+}
+
+void ui_measure_battery_voltage(taskId_t id)
+{
+	(void) id;
+	/* measure battery voltage in background to keep IIR filter updated */
+	battery_measure_voltage();
 }
 
 void post_battery_status(taskId_t id)

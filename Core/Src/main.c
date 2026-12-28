@@ -264,10 +264,10 @@ int main(void)
 							if(game_state.state == FINAL)
 							{
 								if(game_state.gb_score > game_state.opp_score)
-									rgb_pwm_set_duty(512, PWM_MAX, 0);
+									rgb_pwm_set_duty(0, PWM_MAX, 0);
 								else if(game_state.gb_score == game_state.opp_score)
-									rgb_pwm_set_duty(500, 500, 0);
-								else rgb_pwm_set_duty(512, 0, 0);
+									rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
+								else rgb_pwm_set_duty(PWM_MAX, 0, 0);
 								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 								display_led(rocket, 0);
 								display_group(bar_bottom, 0);
@@ -278,25 +278,30 @@ int main(void)
 								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
 								display_led(rocket, 1);
 								if(game_state.gb_score > game_state.opp_score)
-									rgb_pwm_set_duty(0, 512, 0);
+									rgb_pwm_set_duty(0, PWM_MAX, 0);
 								else if(game_state.gb_score == game_state.opp_score)
-									rgb_pwm_set_duty(512, 512, 0);
-								else rgb_pwm_set_duty(512, 0, 0);
+									rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
+								else rgb_pwm_set_duty(PWM_MAX, 0, 0);
 								if(1 == game_state.possession)
 								{
 									display_group_fill(bar_top, 2);
 									display_group(bar_bottom, 0);
 								}
-								else
+								else if(2 == game_state.possession)
 								{
 									display_group_fill(bar_top, 0);
 									display_group(bar_bottom, 2);
+								}
+								else
+								{
+									display_group_fill(bar_top, 0);
+									display_group(bar_bottom, 0);									
 								}
 							}
 							else if(game_state.state == PRE_GAME)
 							{
 								scheduler_reschedule_task(game_animation_task_id, 1250, DEFAULT_PRIORITY);
-								rgb_pwm_set_duty(0, 0, 512);
+								rgb_pwm_set_duty(0, 0, PWM_MAX);
 								display_group(bar_bottom, 0);
 								display_group(bar_top, 0);
 							}

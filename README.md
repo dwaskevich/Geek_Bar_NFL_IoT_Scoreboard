@@ -1,13 +1,18 @@
 # Green Bay Packers IoT Scoreboard
+
+## WARNING/CAUTION - DO NOT FLASH VAPE UNIT WITH THIS FIRMWARE UNTIL AND UNLESS JUICE TANK IS EMPTIED AND VAPE COILS HAVE BEEN REMOVED. 
+
 Repurpose of Geek Bar Pulse disposable vape machine hardware combined with an ESP8266 WiFi module to pull NFL game updates from ESPN endpoint every 30 seconds and post scoring to Geek Bar LED display.
 
-Upper 7-segment display shows Green Bay score, lower shows opponent score
+Web server app added to Arduino sketch to enable target team selection.
+
+Upper 7-segment display shows target team score, lower shows opponent score
 
 Geek Bar Pulse RGB LED ring instantly indicates game status:\
 Blue = no score/pre-game (i.e. game scheduled for this NFL week but not yet started)\
 Yellow = score tied\
-Green = Green Bay winning\
-Red = Green Bay losing
+Green = target team winning\
+Red = target team losing
 
 "Rocket ship" icon in center of display indicates game status:\
 Blinking = pre-game (i.e. game scheduled), waiting for start\
@@ -44,6 +49,7 @@ WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent te
 
 ## System Architecture
 ### WiFi Module:
+- Alternate Arduino sketch (espn_nfl_scores_esp-01.ino) starts local web server enabling user to browse to http://scoreboard.local to select and set the target team
 - Arduino sketch uses wifiMulti (from ESP8266WiFiMulti.h) to automatically connect to AP with strongest signal strength from user-supplied list of SSIDs.
 - Once connected, the WiFi module requests a JSON response document from ESPN's NFL scoreboard endpoint every 30 seconds via https GET request:
 	- https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard
@@ -55,12 +61,12 @@ WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent te
 | 0 | Sync1 | 0xAA (Start of frame magic byte 1) |
 | 1 | Sync2 | 0x55 (Start of frame magic byte 2) |
 | 2 | GameState | 0 = No Game, 1 = Scheduled/Pre-Game, 2 = In Progress/Live, 3 = Final |
-| 3 | GB_SCORE | Packers score (0–255, uint8_t) |
+| 3 | TEAM_SCORE | Target team score (0–255, uint8_t) |
 | 4 | OPP_SCORE | Opponent score (0–255, uint8_t) |
 | 5 | PERIOD | Quarter (0 = Pre, 1–4 = Q1–Q4, 5 = OT) |
 | 6-8 | OPP_ABBR | 3-char ASCII opponent abbreviation (e.g., 'M','I','A' or 'C','H','I') |
 | 9 | LED_MODE | Pre-computed hint: 0 = Off/Idle, 1 = Winning (Green), 2 = Tie (Yellow), 3 = Losing (Red) |
-| 10 | FLAGS | Bit 0: 1 if Packers are Home (0 if Away); Bit 1: 1 if Wi-Fi/API error; Bits 2–3: GB_TIMEOUTS (0–3, mask (flags >> 2) & 0x03); Bits 4–5: OPP_TIMEOUTS (0–3, mask (flags >> 4) & 0x03); Bits 6–7: POSSESSION (0–2, mask (flags >> 6) & 0x03)|
+| 10 | FLAGS | Bit 0: 1 if TEAM are Home (0 if Away); Bit 1: 1 if Wi-Fi/API error; Bits 2–3: TEAM_TIMEOUTS (0–3, mask (flags >> 2) & 0x03); Bits 4–5: OPP_TIMEOUTS (0–3, mask (flags >> 4) & 0x03); Bits 6–7: POSSESSION (0–2, mask (flags >> 6) & 0x03)|
 | 11 | CHECKSUM | XOR checksum of Bytes 2 through 10 (b[2] ^ b[3] ^ ... ^ b[10]) |
 
 ### Geek Bar Pulse:
