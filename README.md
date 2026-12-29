@@ -35,7 +35,7 @@ WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent te
 ![Final Product](Greeb_Bay_Pakers_IoT_Scoreboard.jpg)
 
 # Construction details:
-- WiFi module mounted in emptied-out juice resevoir
+- WiFi module (ESP-12F WeMOS D1 Mini) mounted in emptied-out juice resevoir
 - 3 gold pins for vaporizing coils (GND, TB1, TB2) used for WiFi module interconnect:
 	- GND
 	- Vape coil mosfet drive (TB1 - PA1) controls battery power to ESP-12F WiFi module
@@ -43,17 +43,28 @@ WiFi activity (every 30 seconds) indicated by "tear drop" icon below opponent te
 
 ![Internal components](geek_bar_wifi_module_1.jpg)
 
-
 ![Internal components](geek_bar_wifi_module_2.jpg)
+
+
+Alternate WiFi module (ESP-01) with external ST KF33 LDO (note - both modules carry the same esp8266 SoC ... esp-12f has 4MB serial flash under RF shield, esp-01 has 1MB serial flash onboard)
+![Internal components](alternate_esp-01_wifi_module_1.jpg)
+
+![Internal components](alternate_esp-01_wifi_module_2.jpg)
+
+![Internal components](alternate_esp-01_wifi_module_3.jpg)
 
 
 ## System Architecture
 ### WiFi Module:
-- Alternate Arduino sketch (espn_nfl_scores_esp-01.ino) starts local web server enabling user to browse to http://scoreboard.local to select and set the target team
+- Alternate Arduino sketch (espn_nfl_scores_esp-01.ino) starts local web server enabling user to browse to http://scoreboard.local to select and set the target team:
+
+
+![Browser App](httpscoreboard.local.jpeg)
+
 - Arduino sketch uses wifiMulti (from ESP8266WiFiMulti.h) to automatically connect to AP with strongest signal strength from user-supplied list of SSIDs.
 - Once connected, the WiFi module requests a JSON response document from ESPN's NFL scoreboard endpoint every 30 seconds via https GET request:
 	- https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard
-- JSON response is lengthy (it includes entire NFL schedule) so filtering for team-specific data is deserialized directly from HTTP stream
+- JSON response is lengthy (it includes entire NFL schedule) so filtering for team-specific data is extracted and parsed directly from HTTP stream
 - Parsed JSON data is packed into 12-byte protocol packet for transport to Geek Bar Pulse via UART:
 
 | Byte # | Field | Description/Value |

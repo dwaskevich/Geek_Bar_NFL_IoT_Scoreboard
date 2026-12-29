@@ -319,12 +319,12 @@ void post_charging_status(taskId_t id)
 	}
 	
 	/* do these things on each scheduled run */
-	display_group_toggle(bar_top);
+	display_led_toggle(lightning_bolt);
 	
 	if(0 != battery_get_charging_state())
 	{
 		/* charging terminated, clean up and disable task */
-		display_group(bar_top, 0);
+		display_led(lightning_bolt, 0);
 		is_first_entry = true;
 		rgb_pwm_set_duty(PWM_IGNORE, 0, PWM_IGNORE);
 		scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
