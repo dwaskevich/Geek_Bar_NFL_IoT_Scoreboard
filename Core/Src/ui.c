@@ -314,11 +314,21 @@ void post_charging_status(taskId_t id)
 	if(true == is_first_entry)
 	{
 		/* first entry into scheduled task ... do these things once */
-		rgb_pwm_set_duty(PWM_IGNORE, 1023, PWM_IGNORE);
+		rgb_pwm_set_duty(PWM_IGNORE, 1023, PWM_IGNORE); /* illuminate RGB ring with GREEN to indicate charging */
+		if(SWITCH_CLOSED == slide_switch_get_position())
+		{
+			/* USB charging EXTI was wakeup source, put system state to "charging" and schedule battery tasks */
+			system_state = SWITCH_PULSE; /* move system state to "charging" */
+			scheduler_reschedule_task(heartbeat_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+			display_clear();
+			scheduler_reschedule_task(battery_status_task_id, 1000, DEFAULT_PRIORITY);
+			scheduler_reschedule_task(battery_voltage_task_id, 1250, DEFAULT_PRIORITY);
+		}
 		is_first_entry = false;
 	}
 	
 	/* do these things on each scheduled run */
+	rgb_pwm_set_duty(PWM_IGNORE, 1023, PWM_IGNORE); /* illuminate RGB ring with GREEN to indicate charging */
 	display_led_toggle(lightning_bolt);
 	
 	if(0 != battery_get_charging_state())
@@ -328,6 +338,18 @@ void post_charging_status(taskId_t id)
 		is_first_entry = true;
 		rgb_pwm_set_duty(PWM_IGNORE, 0, PWM_IGNORE);
 		scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
+		
+		/* if USB charging EXTI was wakeup source, put system back to low power */
+		if(SWITCH_CLOSED == slide_switch_get_position())
+		{
+			system_state = SWITCH_CLOSED;
+			scheduler_reschedule_task(heartbeat_task_id, 1250, DEFAULT_PRIORITY);
+			display_clear();
+			rgb_pwm_set_duty(0, 0, 0);
+			scheduler_reschedule_task(battery_status_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+			scheduler_reschedule_task(battery_voltage_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+			ui_enter_low_power(true, true);
+		}			
 	}
 }
 
