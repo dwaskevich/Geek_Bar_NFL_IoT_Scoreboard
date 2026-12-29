@@ -4,7 +4,7 @@
 
 Repurpose of Geek Bar Pulse disposable vape machine hardware combined with an ESP8266 WiFi module to pull NFL game updates from ESPN endpoint every 30 seconds and post scoring to Geek Bar LED display.
 
-Web server app added to Arduino sketch to enable target team selection.
+Web server app added to Arduino sketch to enable target team selection. Arduino sketch with WiFi OTA (espn_nfl_scores_ota.ino) requires ESP-12F WeMOS D1 Mini with 4MB flash.
 
 Upper 7-segment display shows target team score, lower shows opponent score
 
@@ -111,7 +111,22 @@ Alternate WiFi module (ESP-01) with external ST KF33 LDO (note - both modules ca
 	- ESP-8266EX 32-bit 80/160MHz Wi-Fi SoC
 	- 4MB serial flash (under metal can)
 - 802.11 b/g/n 2.4GHz Wifi (PCB antenna)
-- Serial Tx used for intra-system communication to Geek Bar MCU
+- Onboard CH340-based USB-to-Serial (used for programming)
+- Onboard 3.3v LDO regulator
+- 5V input supplied directly by vape machine battery (controlled/switched by MOSFET coil drive TB1)
+- Serial Tx (available on breakout pads) used for intra-system communication to Geek Bar MCU
+
+## Alternate ESP Module
+
+![alt text](image-1.png)
+
+- ESP-01S
+	- Same ESP-8266EX processor & 802.11 b/g/n 2.4GHz WiFi radio
+	- 1MB serial flash (no OTA)
+	- No USB-to-Serial (needs external USB-to-Serial adapter for programming)
+		- Serial Tx output to Geek Bar processor accessible on 8-pin header
+	- No onboard 3.3v LDO regulator
+		- External KF33 VLDO added to carrier proto board
 
 ## SDK/IDE:
 - Arduino IDE 2.3.11
@@ -123,6 +138,7 @@ Alternate WiFi module (ESP-01) with external ST KF33 LDO (note - both modules ca
 	- Install ArduinoJson (v7.x) by Benoit Blanchon via Arduino IDE Library Manager
 	- Board selection:
 		- Tools > Board ... select LOLIN(WEMOS) D1 R2 & mini (under ESP8266 Boards section)
+		- For smaller ESP-01, select "Generic ESP8266 Module"
 
 
 ## Hardware - Geek Bar Pulse:
