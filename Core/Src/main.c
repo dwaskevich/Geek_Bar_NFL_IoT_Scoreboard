@@ -126,13 +126,13 @@ enum
 /* UART packet from WiFi module with game stats */
 typedef struct __attribute__((packed)) {
     uint8_t state;      // 0=None, 1=Pre, 2=Live, 3=Final
-    uint8_t gb_score;
+    uint8_t team_score;
     uint8_t opp_score;
     uint8_t quarter;
     char		opp_abbr[4]; // Null-terminated for easy display lookup
     uint8_t led_mode;   // 0=Idle, 1=Green, 2=Yellow, 3=Red
-    uint8_t flags;        // Bit 0: GB Home, Bit 1: Error
-		uint8_t gb_timeouts;  // 0..3
+    uint8_t flags;        // Bit 0: Team Home, Bit 1: Error
+		uint8_t team_timeouts;  // 0..3
     uint8_t opp_timeouts; // 0..3
 		uint8_t possession;
 } GameState_t;
@@ -256,54 +256,63 @@ int main(void)
 						
 						if(true == have_game_stats_changed)
 						{
-							display_decimal(display_top, game_state.gb_score);
-							display_decimal(display_bottom, game_state.opp_score);
-							display_group_fill(cycle, game_state.quarter);
-							display_group_fill(arc_top, game_state.gb_timeouts);
-							display_group_fill(arc_bottom, game_state.opp_timeouts);
-							if(game_state.state == FINAL)
+							if(game_state.flags & (1 << 1)) /* check for WiFi connection error */
 							{
-								if(game_state.gb_score > game_state.opp_score)
-									rgb_pwm_set_duty(0, PWM_MAX, 0);
-								else if(game_state.gb_score == game_state.opp_score)
-									rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
-								else rgb_pwm_set_duty(PWM_MAX, 0, 0);
-								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
-								display_led(rocket, 0);
-								display_group(bar_bottom, 0);
-								display_group(bar_top, 0);
+								rgb_pwm_set_duty(PWM_MAX, 0, 0);
+								display_decimal(display_top, 99);
+								display_decimal(display_bottom, 99);
 							}
-							else if(game_state.state == LIVE)
+							else /* scoring packet arrived */
 							{
-								scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
-								display_led(rocket, 1);
-								if(game_state.gb_score > game_state.opp_score)
-									rgb_pwm_set_duty(0, PWM_MAX, 0);
-								else if(game_state.gb_score == game_state.opp_score)
-									rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
-								else rgb_pwm_set_duty(PWM_MAX, 0, 0);
-								if(1 == game_state.possession)
+								display_decimal(display_top, game_state.team_score);
+								display_decimal(display_bottom, game_state.opp_score);
+								display_group_fill(cycle, game_state.quarter);
+								display_group_fill(arc_top, game_state.team_timeouts);
+								display_group_fill(arc_bottom, game_state.opp_timeouts);
+								if(game_state.state == FINAL)
 								{
-									display_group_fill(bar_top, 2);
+									if(game_state.team_score > game_state.opp_score)
+										rgb_pwm_set_duty(0, PWM_MAX, 0);
+									else if(game_state.team_score == game_state.opp_score)
+										rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
+									else rgb_pwm_set_duty(PWM_MAX, 0, 0);
+									scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+									display_led(rocket, 0);
 									display_group(bar_bottom, 0);
+									display_group(bar_top, 0);
 								}
-								else if(2 == game_state.possession)
+								else if(game_state.state == LIVE)
 								{
-									display_group_fill(bar_top, 0);
-									display_group(bar_bottom, 2);
+									scheduler_reschedule_task(game_animation_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
+									display_led(rocket, 1);
+									if(game_state.team_score > game_state.opp_score)
+										rgb_pwm_set_duty(0, PWM_MAX, 0);
+									else if(game_state.team_score == game_state.opp_score)
+										rgb_pwm_set_duty(PWM_MAX, PWM_MAX, 0);
+									else rgb_pwm_set_duty(PWM_MAX, 0, 0);
+									if(1 == game_state.possession)
+									{
+										display_group_fill(bar_top, 2);
+										display_group(bar_bottom, 0);
+									}
+									else if(2 == game_state.possession)
+									{
+										display_group_fill(bar_top, 0);
+										display_group(bar_bottom, 2);
+									}
+									else
+									{
+										display_group_fill(bar_top, 0);
+										display_group(bar_bottom, 0);									
+									}
 								}
-								else
+								else if(game_state.state == PRE_GAME)
 								{
-									display_group_fill(bar_top, 0);
-									display_group(bar_bottom, 0);									
+									scheduler_reschedule_task(game_animation_task_id, 1250, DEFAULT_PRIORITY);
+									rgb_pwm_set_duty(0, 0, PWM_MAX);
+									display_group(bar_bottom, 0);
+									display_group(bar_top, 0);
 								}
-							}
-							else if(game_state.state == PRE_GAME)
-							{
-								scheduler_reschedule_task(game_animation_task_id, 1250, DEFAULT_PRIORITY);
-								rgb_pwm_set_duty(0, 0, PWM_MAX);
-								display_group(bar_bottom, 0);
-								display_group(bar_top, 0);
 							}
 						}
 						rxPacketReady = false;
@@ -449,7 +458,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 				if(xsum == rxFIFO[11])
 				{
 					game_state.state				= rxFIFO[2];
-					game_state.gb_score			= rxFIFO[3];
+					game_state.team_score			= rxFIFO[3];
 					game_state.opp_score		= rxFIFO[4];
 					game_state.quarter			= rxFIFO[5];
 					game_state.opp_abbr[0]	= (char)rxFIFO[6];
@@ -458,7 +467,7 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 					game_state.opp_abbr[3]	= '\0';
 					game_state.led_mode			= rxFIFO[9];
 					game_state.flags				= rxFIFO[10];
-					game_state.gb_timeouts	= (rxFIFO[10] >> 2) & 0x03;
+					game_state.team_timeouts	= (rxFIFO[10] >> 2) & 0x03;
 					game_state.opp_timeouts	= (rxFIFO[10] >> 4) & 0x03;
 					game_state.possession		= (rxFIFO[10] >> 6) & 0x03; // 0=None, 1=GB, 2=Opp
 					

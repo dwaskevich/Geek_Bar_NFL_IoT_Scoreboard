@@ -286,8 +286,20 @@ void setup() {
   wifiMulti.addAP("SSID1", "pwd1");
   wifiMulti.addAP("SSID2", "pwd2");
   wifiMulti.addAP("SSID3", "pwd3");
+  wifiMulti.addAP("SSID4", "pwd4");
+
+  // Connects automatically to whichever known network has the strongest signal
+  // Keep trying indefinitely, but alert the PY32F030 after 15 seconds if offline
+  unsigned long wifiStart = millis();
+  bool sentTimeoutErr = false;
 
   while (wifiMulti.run() != WL_CONNECTED) {
+    if (!sentTimeoutErr && (millis() - wifiStart >= 15000)) {
+      ScorePacket errPkt;
+      errPkt.flags |= (1 << 1); // Set Error bit (Bit 1)
+      sendPacket(errPkt);
+      sentTimeoutErr = true;    // Send error once, then keep waiting cleanly
+    }
     delay(250);
   }
 

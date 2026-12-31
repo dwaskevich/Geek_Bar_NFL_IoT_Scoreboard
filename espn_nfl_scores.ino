@@ -6,8 +6,6 @@
 
 ESP8266WiFiMulti wifiMulti;
 
-// --- Configuration ---
-
 const char* ESPN_URL     = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 const char* TARGET_TEAM  = "GB"; // Green Bay Packers
 
@@ -170,21 +168,27 @@ void fetchAndSendScore() {
 void setup() {
   Serial.begin(115200);
   WiFi.mode(WIFI_STA);
-  // WiFi.begin(WIFI_SSID, WIFI_PASS);
 
-  // Register both your bench network and the recipient's home network(s)
+  // Register your Wi-Fi networks
   wifiMulti.addAP("SSID1", "pwd1");
   wifiMulti.addAP("SSID2", "pwd2");
   wifiMulti.addAP("SSID3", "pwd3");
+  wifiMulti.addAP("SSID4", "pwd4");
 
   // Connects automatically to whichever known network has the strongest signal
+  // Keep trying indefinitely, but alert the PY32F030 after 15 seconds if offline
+  unsigned long wifiStart = millis();
+  bool sentTimeoutErr = false;
+
   while (wifiMulti.run() != WL_CONNECTED) {
+    if (!sentTimeoutErr && (millis() - wifiStart >= 15000)) {
+      ScorePacket errPkt;
+      errPkt.flags |= (1 << 1); // Set Error bit (Bit 1)
+      sendPacket(errPkt);
+      sentTimeoutErr = true;    // Send error once, then keep waiting cleanly
+    }
     delay(250);
   }
-
-  // while (WiFi.status() != WL_CONNECTED) {
-  //   delay(250);
-  // }
 
   // Fetch initial score immediately on boot
   fetchAndSendScore();
